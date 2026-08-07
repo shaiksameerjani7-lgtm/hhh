@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TruthTrace AI — Trace the Truth Before It Goes Viral</title>
+<meta name="description" content="AI-powered misinformation intelligence that identifies possible origins, visualizes spread patterns, and evaluates the credibility of viral information in real time.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#05060d;
+    --bg-elev:#0a0d1a;
+    --panel:rgba(20,24,42,0.55);
+    --panel-solid:#10142450;
+    --border:rgba(140,160,255,0.14);
+    --border-hi:rgba(140,180,255,0.35);
+    --text:#e9ecf8;
+    --muted:#8b93ac;
+    --muted-dim:#5c6480;
+    --blue:#3b6bff;
+    --cyan:#22d3ee;
+    --violet:#a855f7;
+    --green:#34d399;
+    --amber:#f5b942;
+    --red:#fb4570;
+    --grad-main: linear-gradient(120deg, var(--blue), var(--violet) 55%, var(--cyan));
+    --font-display:'Space Grotesk', sans-serif;
+    --font-body:'Inter', sans-serif;
+    --font-mono:'JetBrains Mono', monospace;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    overflow-x:hidden;
+    position:relative;
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important; scroll-behavior:auto !important;}
+  }
+
+  /* ambient grid + glow backdrop across whole page */
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background-image:
+      linear-gradient(rgba(140,160,255,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(140,160,255,0.05) 1px, transparent 1px);
+    background-size:48px 48px;
+    mask-image:radial-gradient(ellipse 90% 60% at 50% 0%, black 40%, transparent 100%);
+    pointer-events:none;
+    z-index:0;
+  }
+  .glow-a{position:fixed; width:640px; height:640px; border-radius:50%; top:-220px; left:-160px; background:radial-gradient(circle, rgba(59,107,255,0.22), transparent 70%); filter:blur(10px); pointer-events:none; z-index:0;}
+  .glow-b{position:fixed; width:560px; height:560px; border-radius:50%; bottom:-200px; right:-160px; background:radial-gradient(circle, rgba(168,85,247,0.18), transparent 70%); filter:blur(10px); pointer-events:none; z-index:0;}
+
+  a{color:inherit; text-decoration:none;}
+  section{position:relative; z-index:1;}
+  img,svg{display:block; max-width:100%;}
+  ::selection{background:rgba(59,107,255,0.35); color:#fff;}
+
+  .wrap{max-width:1240px; margin:0 auto; padding:0 28px;}
+  .eyebrow{
+    font-family:var(--font-mono); font-size:12px; letter-spacing:0.16em; text-transform:uppercase;
+    color:var(--cyan); display:flex; align-items:center; gap:10px; margin-bottom:14px;
+  }
+  .eyebrow::before{content:""; width:26px; height:1px; background:linear-gradient(90deg, var(--cyan), transparent);}
+  h1,h2,h3,h4{font-family:var(--font-display); font-weight:600; letter-spacing:-0.01em;}
+  .grad-text{
+    background:var(--grad-main); -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .muted{color:var(--muted);}
+  .glass{
+    background:var(--panel);
+    border:1px solid var(--border);
+    backdrop-filter:blur(16px);
+    -webkit-backdrop-filter:blur(16px);
+    border-radius:16px;
+  }
+  .glass:hover{border-color:var(--border-hi);}
+
+  /* ===== NAV ===== */
+  header{
+    position:sticky; top:0; z-index:50;
+    background:rgba(5,6,13,0.72);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--border);
+  }
+  nav{display:flex; align-items:center; justify-content:space-between; padding:16px 28px; max-width:1240px; margin:0 auto;}
+  .logo{display:flex; align-items:center; gap:10px; font-family:var(--font-display); font-weight:700; font-size:18px;}
+  .logo-mark{
+    width:30px; height:30px; border-radius:9px;
+    background:var(--grad-main);
+    display:flex; align-items:center; justify-content:center;
+    position:relative;
+  }
+  .logo-mark::after{content:""; position:absolute; inset:5px; border:1.5px solid rgba(255,255,255,0.85); border-radius:50%; border-right-color:transparent; border-bottom-color:transparent;}
+  .nav-links{display:flex; gap:32px; font-size:14px; color:var(--muted);}
+  .nav-links a{transition:color .2s;}
+  .nav-links a:hover{color:var(--text);}
+  .nav-cta{display:flex; gap:12px;}
+  .btn{
+    font-family:var(--font-body); font-weight:600; font-size:14px;
+    padding:10px 20px; border-radius:10px; border:1px solid var(--border);
+    cursor:pointer; transition:all .2s; display:inline-flex; align-items:center; gap:8px;
+    white-space:nowrap;
+  }
+  .btn-primary{
+    background:var(--grad-main); color:#050612; border:none;
+    box-shadow:0 0 0 rgba(59,107,255,0);
+  }
+  .btn-primary:hover{box-shadow:0 8px 30px -8px rgba(59,107,255,0.6); transform:translateY(-1px);}
+  .btn-ghost{background:rgba(255,255,255,0.02); color:var(--text);}
+  .btn-ghost:hover{background:rgba(255,255,255,0.06); border-color:var(--border-hi);}
+  .menu-toggle{display:none; background:none; border:none; color:var(--text); font-size:22px; cursor:pointer;}
+
+  /* ===== HERO ===== */
+  .hero{
+    padding:120px 0 100px;
+    position:relative;
+    min-height:92vh;
+    display:flex; align-items:center;
+    overflow:hidden;
+  }
+  #hero-canvas{position:absolute; inset:0; z-index:0; opacity:0.85;}
+  .hero-inner{position:relative; z-index:2; text-align:center; max-width:880px; margin:0 auto;}
+  .hero h1{font-size:clamp(38px, 6vw, 74px); line-height:1.05; margin-bottom:22px;}
+  .hero p.sub{font-size:18px; color:var(--muted); max-width:620px; margin:0 auto 36px; line-height:1.6;}
+  .hero-btns{display:flex; gap:16px; justify-content:center; flex-wrap:wrap; margin-bottom:56px;}
+  .btn-lg{padding:14px 28px; font-size:15px; border-radius:12px;}
+  .hero-stats{
+    display:flex; justify-content:center; gap:0; flex-wrap:wrap;
+    max-width:720px; margin:0 auto;
+  }
+  .hero-stat{padding:0 28px; text-align:center; border-left:1px solid var(--border);}
+  .hero-stat:first-child{border-left:none;}
+  .hero-stat .num{font-family:var(--font-mono); font-size:26px; font-weight:600; color:var(--text);}
+  .hero-stat .lbl{font-size:12px; color:var(--muted-dim); margin-top:4px; letter-spacing:0.04em;}
+
+  /* ===== SECTION HEADER ===== */
+  .sec{padding:110px 0;}
+  .sec-head{max-width:640px; margin-bottom:56px;}
+  .sec-head.center{margin-left:auto; margin-right:auto; text-align:center;}
+  .sec-head h2{font-size:clamp(28px,3.4vw,42px); margin-bottom:14px;}
+  .sec-head p{color:var(--muted); font-size:16px; line-height:1.6;}
+
+  /* ===== FEATURES ===== */
+  .feat-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:20px;}
+  .feat-card{padding:28px; transition:transform .25s, border-color .25s;}
+  .feat-card:hover{transform:translateY(-4px);}
+  .feat-card .ico{
+    width:44px; height:44px; border-radius:11px; margin-bottom:20px;
+    display:flex; align-items:center; justify-content:center;
+    background:rgba(59,107,255,0.12); border:1px solid rgba(59,107,255,0.3);
+  }
+  .feat-card h3{font-size:18px; margin-bottom:10px;}
+  .feat-card p{color:var(--muted); font-size:14px; line-height:1.6; margin-bottom:16px;}
+  .feat-card ul{list-style:none; display:flex; flex-direction:column; gap:8px;}
+  .feat-card li{font-size:13px; color:var(--muted); display:flex; gap:8px; align-items:flex-start;}
+  .feat-card li::before{content:""; width:5px; height:5px; border-radius:50%; background:var(--cyan); margin-top:6px; flex-shrink:0;}
+
+  /* ===== DASHBOARD ===== */
+  .dash-stats{display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px;}
+  .stat-card{padding:22px;}
+  .stat-card .top{display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px;}
+  .stat-card .lbl{font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em;}
+  .stat-card .val{font-family:var(--font-mono); font-size:30px; font-weight:600;}
+  .pill{font-size:11px; padding:3px 8px; border-radius:20px; font-weight:600; font-family:var(--font-mono);}
+  .pill.up{background:rgba(52,211,153,0.14); color:var(--green);}
+  .pill.down{background:rgba(251,69,112,0.14); color:var(--red);}
+  .dash-grid{display:grid; grid-template-columns:1.4fr 1fr; gap:16px; margin-bottom:16px;}
+  .panel{padding:22px;}
+  .panel-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;}
+  .panel-head h4{font-size:14px; font-weight:600;}
+  .panel-head .tag{font-size:11px; color:var(--muted-dim); font-family:var(--font-mono);}
+  .dash-grid2{display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px;}
+  .legend{display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-top:10px;}
+  .legend span{display:inline-flex; align-items:center; gap:6px;}
+  .dot{width:8px; height:8px; border-radius:50%; display:inline-block;}
+
+  /* ===== ANALYZER ===== */
+  .analyzer-box{padding:30px;}
+  .analyzer-input{width:100%; background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:12px; padding:16px; color:var(--text); font-family:var(--font-body); font-size:14px; resize:vertical; min-height:110px;}
+  .analyzer-input:focus{outline:none; border-color:var(--border-hi); box-shadow:0 0 0 3px rgba(59,107,255,0.12);}
+  .analyzer-row{display:flex; gap:12px; margin-top:16px; align-items:center; flex-wrap:wrap;}
+  .analyzer-row .hint{font-size:12px; color:var(--muted-dim); margin-left:auto;}
+  .results{margin-top:32px; display:none;}
+  .results.show{display:block; animation:fadein .5s ease;}
+  @keyframes fadein{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);}}
+  .results-grid{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px;}
+  .result-panel{padding:20px;}
+  .result-panel h5{font-size:13px; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted); margin-bottom:12px; display:flex; align-items:center; gap:8px;}
+  .trust-wrap{display:flex; align-items:center; gap:20px;}
+  .risk-badge{font-family:var(--font-mono); font-size:12px; padding:5px 12px; border-radius:20px; font-weight:600; display:inline-block;}
+  .risk-low{background:rgba(52,211,153,0.14); color:var(--green);}
+  .risk-medium{background:rgba(245,185,66,0.14); color:var(--amber);}
+  .risk-high{background:rgba(251,69,112,0.14); color:var(--red);}
+  .risk-critical{background:rgba(251,69,112,0.22); color:#ff7a95;}
+  .tag-chip{display:inline-block; font-size:12px; padding:5px 11px; border-radius:8px; background:rgba(255,255,255,0.04); border:1px solid var(--border); margin:0 6px 6px 0; color:var(--muted);}
+  .skeleton{background:linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.08) 37%, rgba(255,255,255,0.03) 63%); background-size:400% 100%; animation:shimmer 1.6s infinite; border-radius:8px;}
+  @keyframes shimmer{0%{background-position:100% 0;} 100%{background-position:0 0;}}
+  .loading-wrap{display:none; margin-top:28px;}
+  .loading-wrap.show{display:block;}
+  .fc-row{display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--border); font-size:13px;}
+  .fc-row:last-child{border-bottom:none;}
+
+  /* ===== TECH ===== */
+  .tech-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:14px;}
+  .tech-card{padding:22px; text-align:center;}
+  .tech-card .ico{width:38px; height:38px; margin:0 auto 14px; border-radius:10px; background:rgba(168,85,247,0.12); border:1px solid rgba(168,85,247,0.3); display:flex; align-items:center; justify-content:center;}
+  .tech-card h4{font-size:14px; margin-bottom:6px;}
+  .tech-card p{font-size:12px; color:var(--muted-dim);}
+
+  /* ===== WORKFLOW ===== */
+  .workflow{display:flex; flex-direction:column; gap:0; max-width:560px; margin:0 auto;}
+  .wf-step{display:flex; gap:20px; position:relative; padding-bottom:38px;}
+  .wf-step:last-child{padding-bottom:0;}
+  .wf-line{position:absolute; left:19px; top:40px; bottom:0; width:1px; background:linear-gradient(var(--border-hi), transparent);}
+  .wf-step:last-child .wf-line{display:none;}
+  .wf-num{width:40px; height:40px; border-radius:50%; border:1px solid var(--border-hi); display:flex; align-items:center; justify-content:center; font-family:var(--font-mono); font-size:13px; flex-shrink:0; background:var(--bg-elev); z-index:1;}
+  .wf-step.active .wf-num{background:var(--grad-main); color:#050612; border:none;}
+  .wf-text h4{font-size:16px; margin-bottom:4px;}
+  .wf-text p{font-size:13px; color:var(--muted);}
+
+  /* ===== ABOUT ===== */
+  .about-inner{display:grid; grid-template-columns:1fr 1fr; gap:60px; align-items:center;}
+  .about-inner p{color:var(--muted); line-height:1.8; font-size:15px; margin-bottom:16px;}
+  .about-visual{padding:30px; height:340px; display:flex; align-items:center; justify-content:center; position:relative; overflow:hidden;}
+
+  /* ===== CONTACT ===== */
+  .contact-grid{display:grid; grid-template-columns:1.2fr 1fr; gap:24px;}
+  .form-field{margin-bottom:16px;}
+  .form-field label{display:block; font-size:12px; color:var(--muted); margin-bottom:6px;}
+  .form-field input, .form-field textarea{
+    width:100%; background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:10px;
+    padding:12px 14px; color:var(--text); font-family:var(--font-body); font-size:14px;
+  }
+  .form-field input:focus, .form-field textarea:focus{outline:none; border-color:var(--border-hi);}
+  .contact-side .row{display:flex; align-items:center; gap:14px; padding:16px 0; border-bottom:1px solid var(--border);}
+  .contact-side .row:last-child{border-bottom:none;}
+  .contact-side .row .ic{width:36px; height:36px; border-radius:9px; background:rgba(34,211,238,0.1); border:1px solid rgba(34,211,238,0.3); display:flex; align-items:center; justify-content:center; flex-shrink:0;}
+  .contact-side .row .t{font-size:13px; font-weight:600;}
+  .contact-side .row .d{font-size:12px; color:var(--muted-dim);}
+
+  /* ===== FOOTER ===== */
+  footer{border-top:1px solid var(--border); padding:56px 0 28px;}
+  .footer-grid{display:grid; grid-template-columns:1.6fr 1fr 1fr 1fr; gap:32px; margin-bottom:40px;}
+  .footer-col h5{font-size:13px; margin-bottom:16px; color:var(--muted);}
+  .footer-col a{display:block; font-size:13px; color:var(--muted-dim); margin-bottom:11px; transition:color .2s;}
+  .footer-col a:hover{color:var(--text);}
+  .footer-bottom{display:flex; justify-content:space-between; align-items:center; padding-top:24px; border-top:1px solid var(--border); font-size:12px; color:var(--muted-dim); flex-wrap:wrap; gap:12px;}
+
+  [data-reveal]{opacity:0; transform:translateY(18px); transition:opacity .7s ease, transform .7s ease;}
+  [data-reveal].in{opacity:1; transform:translateY(0);}
+
+  @media (max-width: 980px){
+    .feat-grid{grid-template-columns:repeat(2,1fr);}
+    .dash-stats{grid-template-columns:repeat(2,1fr);}
+    .dash-grid{grid-template-columns:1fr;}
+    .dash-grid2{grid-template-columns:1fr 1fr;}
+    .tech-grid{grid-template-columns:repeat(2,1fr);}
+    .about-inner{grid-template-columns:1fr;}
+    .contact-grid{grid-template-columns:1fr;}
+    .footer-grid{grid-template-columns:1fr 1fr;}
+    .results-grid{grid-template-columns:1fr;}
+  }
+  @media (max-width: 680px){
+    .nav-links{display:none;}
+    .menu-toggle{display:block;}
+    .feat-grid{grid-template-columns:1fr;}
+    .dash-stats{grid-template-columns:1fr 1fr;}
+    .dash-grid2{grid-template-columns:1fr;}
+    .tech-grid{grid-template-columns:1fr 1fr;}
+    .footer-grid{grid-template-columns:1fr 1fr;}
+    .hero-stat{padding:0 16px;}
+    .nav-cta .btn-ghost{display:none;}
+  }
+</style>
+</head>
+<body>
+
+<div class="glow-a"></div>
+<div class="glow-b"></div>
+
+<header>
+  <nav>
+    <div class="logo"><span class="logo-mark"></span> TruthTrace <span class="grad-text">AI</span></div>
+    <div class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#dashboard">Dashboard</a>
+      <a href="#analyzer">Analyzer</a>
+      <a href="#technology">Technology</a>
+      <a href="#about">About</a>
+      <a href="#contact">Contact</a>
+    </div>
+    <div class="nav-cta">
+      <button class="btn btn-ghost" onclick="scrollToId('dashboard')">View Live Dashboard</button>
+      <button class="btn btn-primary" onclick="scrollToId('analyzer')">Analyze News</button>
+    </div>
+    <button class="menu-toggle" onclick="document.querySelector('.nav-links').classList.toggle('mobile-open')">☰</button>
+  </nav>
+</header>
+
+<!-- ============ HERO ============ -->
+<section class="hero">
+  <canvas id="hero-canvas"></canvas>
+  <div class="wrap hero-inner">
+    <div class="eyebrow" style="justify-content:center;">Live misinformation intelligence</div>
+    <h1>Trace the Truth<br>Before It <span class="grad-text">Goes Viral.</span></h1>
+    <p class="sub">AI-powered misinformation intelligence that identifies possible origins, visualizes spread patterns, and evaluates the credibility of viral information in real time.</p>
+    <div class="hero-btns">
+      <button class="btn btn-primary btn-lg" onclick="scrollToId('analyzer')">Analyze News →</button>
+      <button class="btn btn-ghost btn-lg" onclick="scrollToId('dashboard')">View Live Dashboard</button>
+    </div>
+    <div class="hero-stats">
+      <div class="hero-stat"><div class="num" data-count="18420">0</div><div class="lbl">Stories traced</div></div>
+      <div class="hero-stat"><div class="num" data-count="3812">0</div><div class="lbl">Fake claims flagged</div></div>
+      <div class="hero-stat"><div class="num" data-count="96" data-suffix="%">0</div><div class="lbl">Origin accuracy</div></div>
+      <div class="hero-stat"><div class="num" data-count="140">0</div><div class="lbl">Countries monitored</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FEATURES ============ -->
+<section class="sec" id="features">
+  <div class="wrap">
+    <div class="sec-head center">
+      <div class="eyebrow" style="justify-content:center;">Core capabilities</div>
+      <h2>Five engines, one <span class="grad-text">verdict</span></h2>
+      <p>Every claim is processed through the same pipeline analysts use — origin tracing, propagation modeling, credibility scoring, fact verification, and summarization.</p>
+    </div>
+    <div class="feat-grid">
+      <div class="glass feat-card" data-reveal>
+        <div class="ico">🛰️</div>
+        <h3>AI Origin Detection</h3>
+        <p>Predicts the most likely source where a claim first appeared, with a confidence score behind every prediction.</p>
+        <ul><li>Confidence percentage per candidate source</li><li>Timeline of earliest detected mentions</li><li>Cross-platform first-seen matching</li></ul>
+      </div>
+      <div class="glass feat-card" data-reveal>
+        <div class="ico">🕸️</div>
+        <h3>Spread Pattern Analysis</h3>
+        <p>Watch a claim move from a single post into a network of thousands, mapped across time and geography.</p>
+        <ul><li>Interactive propagation graph</li><li>Geographic heatmap</li><li>Viral speed indicator</li></ul>
+      </div>
+      <div class="glass feat-card" data-reveal>
+        <div class="ico">🎯</div>
+        <h3>Credibility Analysis</h3>
+        <p>A 0–100 score backed by a plain-language explanation of what pushed it up or down.</p>
+        <ul><li>Trust meter with risk level</li><li>Low / Medium / High / Critical bands</li><li>AI-generated reasoning</li></ul>
+      </div>
+      <div class="glass feat-card" data-reveal>
+        <div class="ico">✅</div>
+        <h3>Fact Check Integration</h3>
+        <p>Claims are checked against trusted fact-check databases, surfacing both supporting and contradicting evidence.</p>
+        <ul><li>Supporting vs. contradicting evidence</li><li>Manipulated statement highlighting</li><li>Source-by-source breakdown</li></ul>
+      </div>
+      <div class="glass feat-card" data-reveal>
+        <div class="ico">📄</div>
+        <h3>AI Summary</h3>
+        <p>A structured brief you can act on in seconds — no need to read the full propagation report.</p>
+        <ul><li>Main claim &amp; key entities</li><li>Misinformation indicators</li><li>Final AI verdict</li></ul>
+      </div>
+      <div class="glass feat-card" data-reveal>
+        <div class="ico">⚡</div>
+        <h3>Real-Time Monitoring</h3>
+        <p>New mentions of a tracked claim stream into your dashboard as they're detected, not on a delay.</p>
+        <ul><li>Live alert feed</li><li>Threshold-based notifications</li><li>Session-based tracking</li></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ LIVE DASHBOARD ============ -->
+<section class="sec" id="dashboard">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="eyebrow">Live dashboard</div>
+      <h2>What's spreading <span class="grad-text">right now</span></h2>
+      <p>A rolling view of everything TruthTrace is currently tracking. Figures below are illustrative sample data for demonstration.</p>
+    </div>
+
+    <div class="dash-stats">
+      <div class="glass stat-card" data-reveal>
+        <div class="top"><span class="lbl">Total Viral Stories</span><span class="pill up">↑ 4.2%</span></div>
+        <div class="val" data-count="1284">0</div>
+      </div>
+      <div class="glass stat-card" data-reveal>
+        <div class="top"><span class="lbl">Fake News Detected</span><span class="pill down">↓ 1.1%</span></div>
+        <div class="val" data-count="317">0</div>
+      </div>
+      <div class="glass stat-card" data-reveal>
+        <div class="top"><span class="lbl">Active Investigations</span><span class="pill up">↑ 9.8%</span></div>
+        <div class="val" data-count="52">0</div>
+      </div>
+      <div class="glass stat-card" data-reveal>
+        <div class="top"><span class="lbl">Avg. Credibility Score</span><span class="pill up">↑ 2.0 pts</span></div>
+        <div class="val" data-count="68">0</div>
+      </div>
+    </div>
+
+    <div class="dash-grid">
+      <div class="glass panel" data-reveal>
+        <div class="panel-head"><h4>Spread Over Time</h4><span class="tag">last 14 days</span></div>
+        <svg id="chart-spread" viewBox="0 0 560 220" width="100%" height="220"></svg>
+        <div class="legend">
+          <span><span class="dot" style="background:var(--blue)"></span>Verified claims</span>
+          <span><span class="dot" style="background:var(--red)"></span>Flagged claims</span>
+        </div>
+      </div>
+      <div class="glass panel" data-reveal>
+        <div class="panel-head"><h4>Network Propagation</h4><span class="tag">sample cluster</span></div>
+        <canvas id="chart-network" width="300" height="220" style="width:100%; height:220px;"></canvas>
+      </div>
+    </div>
+
+    <div class="dash-grid2">
+      <div class="glass panel" data-reveal>
+        <div class="panel-head"><h4>Country Distribution</h4></div>
+        <svg id="chart-country" viewBox="0 0 260 200" width="100%" height="200"></svg>
+      </div>
+      <div class="glass panel" data-reveal>
+        <div class="panel-head"><h4>Credibility Trend</h4></div>
+        <svg id="chart-credibility" viewBox="0 0 260 200" width="100%" height="200"></svg>
+      </div>
+      <div class="glass panel" data-reveal>
+        <div class="panel-head"><h4>Source Reliability</h4></div>
+        <svg id="chart-sources" viewBox="0 0 260 200" width="100%" height="200"></svg>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ AI NEWS ANALYZER ============ -->
+<section class="sec" id="analyzer">
+  <div class="wrap">
+    <div class="sec-head center">
+      <div class="eyebrow" style="justify-content:center;">AI news analyzer</div>
+      <h2>Paste it. <span class="grad-text">Trace it.</span></h2>
+      <p>Drop in an article, a social post, or a URL. TruthTrace runs it through the full pipeline and returns a structured report.</p>
+    </div>
+
+    <div class="glass analyzer-box" data-reveal>
+      <textarea class="analyzer-input" id="analyzer-input" placeholder="Paste a news article, social media post, or URL...">Breaking: Scientists confirm a newly discovered mineral reverses aging in lab tests, sources claim.</textarea>
+      <div class="analyzer-row">
+        <button class="btn btn-primary" id="analyze-btn" onclick="runAnalysis()">Analyze →</button>
+        <button class="btn btn-ghost" onclick="document.getElementById('analyzer-input').value=''">Clear</button>
+        <span class="hint">Demo mode — results are AI-generated sample data</span>
+      </div>
+
+      <div class="loading-wrap" id="loading-wrap">
+        <div class="skeleton" style="height:16px; width:40%; margin-bottom:14px;"></div>
+        <div class="skeleton" style="height:70px; margin-bottom:14px;"></div>
+        <div class="skeleton" style="height:70px;"></div>
+      </div>
+
+      <div class="results" id="results">
+        <div class="result-panel glass">
+          <h5>AI Summary</h5>
+          <p id="res-summary" style="font-size:14px; line-height:1.7; color:var(--text);"></p>
+          <div id="res-entities" style="margin-top:14px;"></div>
+        </div>
+
+        <div class="results-grid">
+          <div class="result-panel glass">
+            <h5>Credibility &amp; Risk</h5>
+            <div class="trust-wrap">
+              <svg id="trust-ring" width="96" height="96" viewBox="0 0 96 96"></svg>
+              <div>
+                <div style="font-family:var(--font-mono); font-size:28px; font-weight:600;" id="res-score">—</div>
+                <div class="muted" style="font-size:12px; margin-bottom:8px;">Credibility score</div>
+                <span class="risk-badge" id="res-risk">—</span>
+              </div>
+            </div>
+            <p class="muted" style="font-size:13px; margin-top:14px; line-height:1.6;" id="res-explanation"></p>
+          </div>
+
+          <div class="result-panel glass">
+            <h5>Possible Origin</h5>
+            <p style="font-size:14px; margin-bottom:6px;" id="res-origin-source"></p>
+            <p class="muted" style="font-size:12px; margin-bottom:12px;" id="res-origin-time"></p>
+            <div class="fc-row"><span class="muted">Confidence</span><span id="res-confidence" style="font-family:var(--font-mono);"></span></div>
+            <div class="fc-row"><span class="muted">Viral growth rate</span><span id="res-growth" style="font-family:var(--font-mono);"></span></div>
+            <div class="fc-row"><span class="muted">Trust level</span><span id="res-trust-level" style="font-family:var(--font-mono);"></span></div>
+          </div>
+
+          <div class="result-panel glass">
+            <h5>Fact Check Results</h5>
+            <div id="res-factcheck"></div>
+          </div>
+
+          <div class="result-panel glass">
+            <h5>Similar Articles &amp; Sources</h5>
+            <div id="res-similar"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TECHNOLOGY ============ -->
+<section class="sec" id="technology">
+  <div class="wrap">
+    <div class="sec-head center">
+      <div class="eyebrow" style="justify-content:center;">Under the hood</div>
+      <h2>Built on eight <span class="grad-text">disciplines</span></h2>
+    </div>
+    <div class="tech-grid">
+      <div class="glass tech-card" data-reveal><div class="ico">🤖</div><h4>AI</h4><p>Model orchestration</p></div>
+      <div class="glass tech-card" data-reveal><div class="ico">🧠</div><h4>Machine Learning</h4><p>Pattern classification</p></div>
+      <div class="glass tech-card" data-reveal><div class="ico">💬</div><h4>NLP</h4><p>Claim &amp; entity extraction</p></div>
+      <div class="glass tech-card" data-reveal><div class="ico">📊</div><h4>Graph Analytics</h4><p>Propagation modeling</p></div>
+      <div class="glass tech-card" data-reveal><div class="ico">🗺️</div><h4>Knowledge Graphs</h4><p>Entity relationships</p></div>
+      <div class="glass tech-card" data-reveal><div class="ico">🕸️</div><h4>Network Analysis</h4><p>Spread topology</p></div>
+      <div class="glass tech-card" data-reveal><div class="ico">📡</div><h4>Real-Time Monitoring</h4><p>Live claim tracking</p></div>
+      <div class="glass tech-card" data-reveal><div class="ico">📈</div><h4>Data Visualization</h4><p>Interactive reporting</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ WORKFLOW ============ -->
+<section class="sec">
+  <div class="wrap">
+    <div class="sec-head center">
+      <div class="eyebrow" style="justify-content:center;">How it works</div>
+      <h2>From input to <span class="grad-text">verdict</span></h2>
+    </div>
+    <div class="workflow">
+      <div class="wf-step active" data-reveal><div class="wf-line"></div><div class="wf-num">1</div><div class="wf-text"><h4>Input News</h4><p>Paste an article, post, or URL into the analyzer.</p></div></div>
+      <div class="wf-step" data-reveal><div class="wf-line"></div><div class="wf-num">2</div><div class="wf-text"><h4>AI Processing</h4><p>The claim is parsed and normalized for analysis.</p></div></div>
+      <div class="wf-step" data-reveal><div class="wf-line"></div><div class="wf-num">3</div><div class="wf-text"><h4>Entity Extraction</h4><p>People, places, and organizations are identified.</p></div></div>
+      <div class="wf-step" data-reveal><div class="wf-line"></div><div class="wf-num">4</div><div class="wf-text"><h4>Origin Prediction</h4><p>Earliest matching mentions are ranked by likelihood.</p></div></div>
+      <div class="wf-step" data-reveal><div class="wf-line"></div><div class="wf-num">5</div><div class="wf-text"><h4>Spread Analysis</h4><p>The propagation network and timeline are built.</p></div></div>
+      <div class="wf-step" data-reveal><div class="wf-line"></div><div class="wf-num">6</div><div class="wf-text"><h4>Credibility Scoring</h4><p>A 0–100 score is calculated from weighted signals.</p></div></div>
+      <div class="wf-step" data-reveal><div class="wf-line"></div><div class="wf-num">7</div><div class="wf-text"><h4>Fact Verification</h4><p>Claims are checked against trusted databases.</p></div></div>
+      <div class="wf-step" data-reveal><div class="wf-num">8</div><div class="wf-text"><h4>Interactive Report</h4><p>Everything is compiled into a shareable report.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ABOUT ============ -->
+<section class="sec" id="about">
+  <div class="wrap about-inner">
+    <div data-reveal>
+      <div class="eyebrow">About the platform</div>
+      <h2 style="margin-bottom:18px; font-size:32px;">Signal, not <span class="grad-text">speculation</span></h2>
+      <p>TruthTrace AI combines artificial intelligence, natural language processing, graph analytics, and network science to analyze viral information.</p>
+      <p>The platform estimates the possible origin of a story, models how it spreads across networks, and evaluates its credibility using AI-driven evidence — so newsrooms, researchers, and platform teams can act before a claim outruns the facts.</p>
+    </div>
+    <div class="glass about-visual" data-reveal>
+      <svg id="about-ring" viewBox="0 0 240 240" width="240" height="240"></svg>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CONTACT ============ -->
+<section class="sec" id="contact">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="eyebrow">Get in touch</div>
+      <h2>Let's talk <span class="grad-text">verification</span></h2>
+    </div>
+    <div class="contact-grid">
+      <form class="glass" style="padding:28px;" data-reveal onsubmit="event.preventDefault(); this.querySelector('.btn-primary').textContent='Sent ✓';">
+        <div class="form-field"><label>Name</label><input type="text" placeholder="Your name" required></div>
+        <div class="form-field"><label>Email</label><input type="email" placeholder="you@example.com" required></div>
+        <div class="form-field"><label>Message</label><textarea rows="4" placeholder="How can we help?"></textarea></div>
+        <button class="btn btn-primary" type="submit">Send message</button>
+      </form>
+      <div class="glass contact-side" style="padding:28px;" data-reveal>
+        <div class="row"><div class="ic">✉️</div><div><div class="t">Email</div><div class="d">hello@truthtrace.ai</div></div></div>
+        <div class="row"><div class="ic">🐙</div><div><div class="t">GitHub</div><div class="d">github.com/truthtrace-ai</div></div></div>
+        <div class="row"><div class="ic">💼</div><div><div class="t">LinkedIn</div><div class="d">linkedin.com/company/truthtrace-ai</div></div></div>
+        <div class="row"><div class="ic">❓</div><div><div class="t">FAQ</div><div class="d">Answers to common questions</div></div></div>
+        <div class="row"><div class="ic">📚</div><div><div class="t">Documentation</div><div class="d">API reference &amp; guides</div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FOOTER ============ -->
+<footer>
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <div class="logo" style="margin-bottom:14px;"><span class="logo-mark"></span> TruthTrace AI</div>
+        <p class="muted" style="font-size:13px; line-height:1.7; max-width:280px;">AI-powered misinformation intelligence for newsrooms, researchers, and platforms.</p>
+      </div>
+      <div class="footer-col"><h5>Product</h5><a href="#features">Features</a><a href="#dashboard">Dashboard</a><a href="#analyzer">Analyzer</a><a href="#">API</a></div>
+      <div class="footer-col"><h5>Company</h5><a href="#about">About</a><a href="#">Blog</a><a href="#contact">Contact</a><a href="#">Support</a></div>
+      <div class="footer-col"><h5>Legal</h5><a href="#">Privacy Policy</a><a href="#">Terms</a><a href="#">GitHub Repository</a></div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 TruthTrace AI. All results are illustrative sample data.</span>
+      <span>Built for demonstration purposes.</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* ---------- helpers ---------- */
+function scrollToId(id){ document.getElementById(id).scrollIntoView({behavior:'smooth', block:'start'}); }
+const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+/* ---------- reveal on scroll ---------- */
+const revealEls = document.querySelectorAll('[data-reveal]');
+const io = new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
+}, {threshold:0.12});
+revealEls.forEach(el=>io.observe(el));
+
+/* ---------- animated counters ---------- */
+function animateCount(el){
+  const target = parseInt(el.getAttribute('data-count'),10);
+  const suffix = el.getAttribute('data-suffix') || '';
+  const dur = 1400; const start = performance.now();
+  function tick(now){
+    const p = Math.min(1, (now-start)/dur);
+    const eased = 1 - Math.pow(1-p, 3);
+    el.textContent = Math.round(target*eased).toLocaleString() + suffix;
+    if(p<1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+const countEls = document.querySelectorAll('[data-count]');
+const countIo = new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{ if(e.isIntersecting){ animateCount(e.target); countIo.unobserve(e.target); } });
+}, {threshold:0.4});
+countEls.forEach(el=>countIo.observe(el));
+
+/* ---------- hero canvas: animated network / data-flow globe ---------- */
+(function(){
+  const canvas = document.getElementById('hero-canvas');
+  const ctx = canvas.getContext('2d');
+  let w,h,nodes=[],dpr=Math.min(window.devicePixelRatio||1,2);
+  function resize(){
+    w = canvas.parentElement.offsetWidth; h = canvas.parentElement.offsetHeight;
+    canvas.width = w*dpr; canvas.height = h*dpr; canvas.style.width=w+'px'; canvas.style.height=h+'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    initNodes();
+  }
+  function initNodes(){
+    const count = Math.max(28, Math.floor((w*h)/26000));
+    nodes = Array.from({length:count}, ()=>({
+      x: Math.random()*w, y: Math.random()*h,
+      vx:(Math.random()-0.5)*0.18, vy:(Math.random()-0.5)*0.18,
+      r: Math.random()*1.6+1
+    }));
+  }
+  const colors = ['59,107,255','34,211,238','168,85,247'];
+  function draw(){
+    ctx.clearRect(0,0,w,h);
+    for(let i=0;i<nodes.length;i++){
+      const n = nodes[i];
+      n.x+=n.vx; n.y+=n.vy;
+      if(n.x<0||n.x>w) n.vx*=-1;
+      if(n.y<0||n.y>h) n.vy*=-1;
+    }
+    for(let i=0;i<nodes.length;i++){
+      for(let j=i+1;j<nodes.length;j++){
+        const a=nodes[i], b=nodes[j];
+        const dx=a.x-b.x, dy=a.y-b.y; const dist=Math.sqrt(dx*dx+dy*dy);
+        if(dist<130){
+          ctx.strokeStyle = `rgba(${colors[(i+j)%3]},${(1-dist/130)*0.25})`;
+          ctx.lineWidth=1;
+          ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+        }
+      }
+    }
+    nodes.forEach((n,i)=>{
+      ctx.beginPath(); ctx.arc(n.x,n.y,n.r,0,Math.PI*2);
+      ctx.fillStyle = `rgba(${colors[i%3]},0.9)`;
+      ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  window.addEventListener('resize', resize);
+  resize(); draw();
+})();
+
+/* ---------- dashboard: line chart (spread over time) ---------- */
+function drawLinePath(svgId, seriesArr, colors, opts={}){
+  const svg = document.getElementById(svgId);
+  const vb = svg.viewBox.baseVal; const W=vb.width, H=vb.height;
+  const pad = opts.pad || 14;
+  const max = Math.max(...seriesArr.flat());
+  svg.innerHTML='';
+  seriesArr.forEach((series, si)=>{
+    const stepX = (W-pad*2)/(series.length-1);
+    let d='';
+    series.forEach((v,i)=>{
+      const x = pad + i*stepX;
+      const y = H-pad - (v/max)*(H-pad*2);
+      d += (i===0?'M':'L') + x.toFixed(1)+','+y.toFixed(1)+' ';
+    });
+    const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d', d);
+    path.setAttribute('fill','none');
+    path.setAttribute('stroke', colors[si]);
+    path.setAttribute('stroke-width','2.4');
+    path.setAttribute('stroke-linecap','round');
+    path.setAttribute('stroke-linejoin','round');
+    svg.appendChild(path);
+
+    // area fill for first series
+    if(si===0){
+      const areaD = d + `L${(pad+(series.length-1)*stepX).toFixed(1)},${H-pad} L${pad},${H-pad} Z`;
+      const area = document.createElementNS('http://www.w3.org/2000/svg','path');
+      area.setAttribute('d', areaD);
+      const gradId = svgId+'-grad';
+      let defs = svg.querySelector('defs');
+      if(!defs){ defs = document.createElementNS('http://www.w3.org/2000/svg','defs'); svg.appendChild(defs); }
+      defs.innerHTML = `<linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${colors[0]}" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="${colors[0]}" stop-opacity="0"/>
+      </linearGradient>`;
+      area.setAttribute('fill', `url(#${gradId})`);
+      svg.insertBefore(area, path);
+    }
+  });
+}
+const spreadVerified = [40,52,49,60,72,68,80,88,95,110,102,118,126,140];
+const spreadFlagged =  [12,18,15,22,28,24,30,26,34,38,33,40,44,50];
+drawLinePath('chart-spread',[spreadVerified,spreadFlagged],[cssVar('--blue'),cssVar('--red')],{pad:16});
+
+/* credibility trend (mini) */
+drawLinePath('chart-credibility',[[54,58,60,57,63,68,66,70,72,69,74,71]],[cssVar('--cyan')],{pad:12});
+
+/* ---------- country distribution: horizontal bars ---------- */
+(function(){
+  const svg = document.getElementById('chart-country');
+  const data = [['US',86],['IN',74],['BR',61],['GB',52],['NG',40],['DE',33]];
+  const W=260,H=200,pad=8,barH=18,gap=10;
+  const max = Math.max(...data.map(d=>d[1]));
+  let html='';
+  data.forEach((d,i)=>{
+    const y = pad + i*(barH+gap);
+    const w = (d[1]/max)*(W-70);
+    html += `<text x="0" y="${y+barH-5}" fill="${cssVar('--muted')}" font-size="11" font-family="JetBrains Mono, monospace">${d[0]}</text>`;
+    html += `<rect x="30" y="${y}" width="${W-70}" height="${barH}" rx="5" fill="rgba(255,255,255,0.04)"/>`;
+    html += `<rect x="30" y="${y}" width="${w}" height="${barH}" rx="5" fill="${cssVar('--violet')}" opacity="0.85"/>`;
+    html += `<text x="${W-8}" y="${y+barH-5}" fill="${cssVar('--muted')}" font-size="10" text-anchor="end" font-family="JetBrains Mono, monospace">${d[1]}</text>`;
+  });
+  svg.innerHTML = html;
+})();
+
+/* ---------- source reliability: vertical bars ---------- */
+(function(){
+  const svg = document.getElementById('chart-sources');
+  const data = [['Wire',88],['Gov',91],['Blog',44],['Social',31],['Forum',26]];
+  const W=260,H=200,pad=24,gap=14;
+  const barW = (W-pad*2-gap*(data.length-1))/data.length;
+  const max=100;
+  let html='';
+  data.forEach((d,i)=>{
+    const x = pad + i*(barW+gap);
+    const bh = (d[1]/max)*(H-50);
+    const y = H-30-bh;
+    const color = d[1]>70?cssVar('--green'):d[1]>40?cssVar('--amber'):cssVar('--red');
+    html += `<rect x="${x}" y="${y}" width="${barW}" height="${bh}" rx="6" fill="${color}" opacity="0.85"/>`;
+    html += `<text x="${x+barW/2}" y="${H-12}" fill="${cssVar('--muted')}" font-size="10" text-anchor="middle" font-family="JetBrains Mono, monospace">${d[0]}</text>`;
+    html += `<text x="${x+barW/2}" y="${y-6}" fill="${cssVar('--text')}" font-size="10" text-anchor="middle" font-family="JetBrains Mono, monospace">${d[1]}</text>`;
+  });
+  svg.innerHTML = html;
+})();
+
+/* ---------- network propagation canvas ---------- */
+(function(){
+  const canvas = document.getElementById('chart-network');
+  const ctx = canvas.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio||1,2);
+  function size(){
+    const w = canvas.parentElement.offsetWidth-44, h=220;
+    canvas.width=w*dpr; canvas.height=h*dpr; canvas.style.width=w+'px'; canvas.style.height=h+'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    return {w,h};
+  }
+  let {w,h} = size();
+  // build a small tree: root -> level1 -> level2
+  const root = {x:w*0.12,y:h/2};
+  const l1 = Array.from({length:4},(_,i)=>({x:w*0.45,y:20+i*(h-40)/3}));
+  const l2 = [];
+  l1.forEach((n,i)=>{
+    const cnt = 1+Math.floor(Math.random()*3);
+    for(let k=0;k<cnt;k++){ l2.push({x:w*0.85, y: n.y + (k-cnt/2)*18, parent:n}); }
+  });
+  function draw(){
+    ctx.clearRect(0,0,w,h);
+    ctx.strokeStyle='rgba(59,107,255,0.35)'; ctx.lineWidth=1.4;
+    l1.forEach(n=>{ ctx.beginPath(); ctx.moveTo(root.x,root.y); ctx.lineTo(n.x,n.y); ctx.stroke(); });
+    ctx.strokeStyle='rgba(34,211,238,0.3)';
+    l2.forEach(n=>{ ctx.beginPath(); ctx.moveTo(n.parent.x,n.parent.y); ctx.lineTo(n.x,n.y); ctx.stroke(); });
+    ctx.fillStyle='#a855f7'; ctx.beginPath(); ctx.arc(root.x,root.y,6,0,7); ctx.fill();
+    ctx.fillStyle='#3b6bff'; l1.forEach(n=>{ ctx.beginPath(); ctx.arc(n.x,n.y,4.5,0,7); ctx.fill(); });
+    ctx.fillStyle='#22d3ee'; l2.forEach(n=>{ ctx.beginPath(); ctx.arc(n.x,n.y,3,0,7); ctx.fill(); });
+  }
+  draw();
+  window.addEventListener('resize', ()=>{ const s=size(); w=s.w; h=s.h; draw(); });
+})();
+
+/* ---------- about ring (signature motif) ---------- */
+(function(){
+  const svg = document.getElementById('about-ring');
+  const cx=120,cy=120;
+  let html = `<circle cx="${cx}" cy="${cy}" r="100" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>`;
+  html += `<circle cx="${cx}" cy="${cy}" r="72" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>`;
+  html += `<circle cx="${cx}" cy="${cy}" r="44" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>`;
+  const grad = `<defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="${cssVar('--blue')}"/><stop offset="55%" stop-color="${cssVar('--violet')}"/><stop offset="100%" stop-color="${cssVar('--cyan')}"/>
+  </linearGradient></defs>`;
+  html = grad + html;
+  html += `<circle cx="${cx}" cy="${cy}" r="86" fill="none" stroke="url(#ringGrad)" stroke-width="2.4" stroke-dasharray="270 270" stroke-linecap="round" transform="rotate(-90 ${cx} ${cy})"/>`;
+  // orbit dots
+  for(let i=0;i<10;i++){
+    const ang = (i/10)*Math.PI*2;
+    const r = 100;
+    const x = cx + Math.cos(ang)*r, y = cy + Math.sin(ang)*r;
+    html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2" fill="${i%3===0?cssVar('--cyan'):'rgba(255,255,255,0.25)'}"/>`;
+  }
+  html += `<text x="${cx}" y="${cy-4}" text-anchor="middle" fill="${cssVar('--text')}" font-size="26" font-family="Space Grotesk" font-weight="600">96%</text>`;
+  html += `<text x="${cx}" y="${cy+16}" text-anchor="middle" fill="${cssVar('--muted-dim')}" font-size="11" font-family="Inter">trace accuracy</text>`;
+  svg.innerHTML = html;
+})();
+
+/* ---------- AI News Analyzer (mock) ---------- */
+function drawTrustRing(score){
+  const svg = document.getElementById('trust-ring');
+  const cx=48,cy=48,r=38;
+  const circumference = 2*Math.PI*r;
+  const offset = circumference*(1-score/100);
+  const color = score>=70?cssVar('--green'):score>=45?cssVar('--amber'):cssVar('--red');
+  svg.innerHTML = `
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="8"/>
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="8"
+      stroke-dasharray="${circumference}" stroke-dashoffset="${circumference}"
+      stroke-linecap="round" transform="rotate(-90 ${cx} ${cy})" id="trust-arc"/>
+  `;
+  const arc = document.getElementById('trust-arc');
+  requestAnimationFrame(()=>{ arc.style.transition='stroke-dashoffset 1s ease'; arc.style.strokeDashoffset = offset; });
+}
+
+const mockOutcomes = [
+  {
+    summary:"The article claims a newly discovered mineral reverses biological aging based on unpublished lab results. No peer-reviewed study, clinical trial registration, or named research institution is cited.",
+    entities:["Unnamed research team","Aging / longevity claim","No clinical trial ID"],
+    score:22, risk:"critical",
+    explanation:"Extraordinary health claim with no verifiable source, no peer review, and language patterns consistent with clickbait health misinformation.",
+    origin:"Fringe wellness blog (unverified aggregator network)",
+    originTime:"First detected 6 days ago, 03:14 UTC",
+    confidence:"81%", growth:"+340%/day", trust:"Very Low",
+    factchecks:[["Reuters Fact Check","No such study exists in peer-reviewed literature","Contradicts"],["Health Feedback","Claim traced to a satire site, later stripped of context","Contradicts"],["Original source domain","Registered 11 days ago, no editorial byline","Suspicious"]],
+    similar:["\"Miracle mineral\" claims debunked in 2023 — Snopes","Aging-reversal hoaxes: a recurring pattern — FullFact"]
+  },
+  {
+    summary:"The claim describes a verifiable public policy announcement. Key details align with statements from an official government press release issued the same day.",
+    entities:["Government press office","Policy announcement","Same-day corroboration"],
+    score:87, risk:"low",
+    explanation:"Matches an official primary source almost verbatim, republished by multiple independent outlets within hours with consistent details.",
+    origin:"Official government press release",
+    originTime:"First detected 14 hours ago, 09:02 UTC",
+    confidence:"93%", growth:"+40%/day", trust:"High",
+    factchecks:[["AP News","Details confirmed against official transcript","Supports"],["Reuters","Independently corroborated by two officials","Supports"]],
+    similar:["Coverage from three major wire services","Official transcript published on government site"]
+  },
+  {
+    summary:"A viral social post attributes an inflammatory quote to a public figure. The earliest matching post lacks any video, audio, or transcript source, and later versions add embellishments.",
+    entities:["Misattributed quote","Public figure (unconfirmed)","No primary source media"],
+    score:38, risk:"high",
+    explanation:"Quote could not be matched to any recorded speech or official statement; wording changes across reposts suggest embellishment as it spread.",
+    origin:"Anonymous social media account, since suspended",
+    originTime:"First detected 2 days ago, 21:47 UTC",
+    confidence:"74%", growth:"+120%/day", trust:"Low",
+    factchecks:[["PolitiFact","No record of this statement in any transcript","Contradicts"],["Original platform","Source account suspended for policy violations","Suspicious"]],
+    similar:["Similar misattribution pattern flagged in 2024","Related debunk thread from independent researchers"]
+  }
+];
+
+function runAnalysis(){
+  const btn = document.getElementById('analyze-btn');
+  const loading = document.getElementById('loading-wrap');
+  const results = document.getElementById('results');
+  results.classList.remove('show');
+  loading.classList.add('show');
+  btn.disabled = true; btn.style.opacity=0.6; btn.textContent='Analyzing…';
+
+  setTimeout(()=>{
+    const text = document.getElementById('analyzer-input').value.toLowerCase();
+    let pick;
+    if(text.includes('government') || text.includes('official') || text.includes('policy')) pick = mockOutcomes[1];
+    else if(text.includes('said') || text.includes('quote') || text.includes('claims he') || text.includes('claims she')) pick = mockOutcomes[2];
+    else pick = mockOutcomes[0];
+
+    document.getElementById('res-summary').textContent = pick.summary;
+    document.getElementById('res-entities').innerHTML = pick.entities.map(e=>`<span class="tag-chip">${e}</span>`).join('');
+    document.getElementById('res-score').textContent = pick.score;
+    document.getElementById('res-risk').textContent = pick.risk[0].toUpperCase()+pick.risk.slice(1)+' risk';
+    document.getElementById('res-risk').className = 'risk-badge risk-'+pick.risk;
+    document.getElementById('res-explanation').textContent = pick.explanation;
+    document.getElementById('res-origin-source').textContent = pick.origin;
+    document.getElementById('res-origin-time').textContent = pick.originTime;
+    document.getElementById('res-confidence').textContent = pick.confidence;
+    document.getElementById('res-growth').textContent = pick.growth;
+    document.getElementById('res-trust-level').textContent = pick.trust;
+    document.getElementById('res-factcheck').innerHTML = pick.factchecks.map(f=>{
+      const color = f[2]==='Supports'?cssVar('--green'):f[2]==='Contradicts'?cssVar('--red'):cssVar('--amber');
+      return `<div class="fc-row"><span>${f[0]}<br><span class="muted" style="font-size:12px;">${f[1]}</span></span><span style="color:${color}; font-family:var(--font-mono); font-size:12px; white-space:nowrap; margin-left:12px;">${f[2]}</span></div>`;
+    }).join('');
+    document.getElementById('res-similar').innerHTML = pick.similar.map(s=>`<div class="fc-row"><span class="muted">${s}</span></div>`).join('');
+
+    drawTrustRing(pick.score);
+
+    loading.classList.remove('show');
+    results.classList.add('show');
+    btn.disabled=false; btn.style.opacity=1; btn.textContent='Analyze →';
+    results.scrollIntoView({behavior:'smooth', block:'nearest'});
+  }, 1400);
+}
+</script>
+</body>
+</html>
